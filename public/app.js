@@ -222,8 +222,9 @@ function renderSmartCategories() {
     const count = matched.length;
     const unreadCount = matched.filter((m) => !m.seen).length;
     const latestDate = count > 0 ? formatDateShort(matched[0].date) : '';
+    const badgeLabel = unreadCount > 0 ? `${unreadCount} / ${count}` : `${count}`;
     return `
-      <button class="nav-item ${state.activeCategory === rule.id ? 'active' : ''}" data-category="${escapeHtml(rule.id)}" title="${count > 0 ? `Viimane kiri: ${formatDateFull(matched[0].date)} (${unreadCount} lugemata)` : 'Sellel lehel kirju pole'}">
+      <button class="nav-item ${state.activeCategory === rule.id ? 'active' : ''}" data-category="${escapeHtml(rule.id)}" title="${count > 0 ? `Viimane kiri: ${formatDateFull(matched[0].date)} (${unreadCount} lugemata / ${count} kokku)` : 'Sellel lehel kirju pole'}">
         <span class="nav-item-left">
           <span class="cat-dot" style="background: ${escapeHtml(rule.color)}"></span>
           <span class="nav-item-text">
@@ -231,7 +232,7 @@ function renderSmartCategories() {
             ${latestDate ? `<span class="nav-item-sub">Viimane: ${escapeHtml(latestDate)}</span>` : ''}
           </span>
         </span>
-        ${count > 0 ? `<span class="nav-badge ${unreadCount > 0 ? 'has-unread' : ''}">${count}</span>` : ''}
+        ${count > 0 ? `<span class="nav-badge ${unreadCount > 0 ? 'has-unread' : ''}">${badgeLabel}</span>` : ''}
       </button>
     `;
   }).join('');
@@ -240,8 +241,9 @@ function renderSmartCategories() {
   const otherCount = otherMatched.length;
   const otherUnread = otherMatched.filter((m) => !m.seen).length;
   const otherLatest = otherCount > 0 ? formatDateShort(otherMatched[0].date) : '';
+  const otherBadge = otherUnread > 0 ? `${otherUnread} / ${otherCount}` : `${otherCount}`;
   const otherBtn = `
-    <button class="nav-item ${state.activeCategory === '__other__' ? 'active' : ''}" data-category="__other__" title="${otherCount > 0 ? `Viimane kiri: ${formatDateFull(otherMatched[0].date)} (${otherUnread} lugemata)` : 'Sellel lehel kirju pole'}">
+    <button class="nav-item ${state.activeCategory === '__other__' ? 'active' : ''}" data-category="__other__" title="${otherCount > 0 ? `Viimane kiri: ${formatDateFull(otherMatched[0].date)} (${otherUnread} lugemata / ${otherCount} kokku)` : 'Sellel lehel kirju pole'}">
       <span class="nav-item-left">
         <span class="cat-dot" style="background: var(--text-muted)"></span>
         <span class="nav-item-text">
@@ -249,7 +251,7 @@ function renderSmartCategories() {
           ${otherLatest ? `<span class="nav-item-sub">Viimane: ${escapeHtml(otherLatest)}</span>` : ''}
         </span>
       </span>
-      ${otherCount > 0 ? `<span class="nav-badge ${otherUnread > 0 ? 'has-unread' : ''}">${otherCount}</span>` : ''}
+      ${otherCount > 0 ? `<span class="nav-badge ${otherUnread > 0 ? 'has-unread' : ''}">${otherBadge}</span>` : ''}
     </button>
   `;
 
@@ -399,6 +401,7 @@ function renderMessageList() {
         <div class="msg-row-checks">
           <input type="checkbox" class="msg-check" data-uid="${m.uid}" ${isChecked ? 'checked' : ''} />
           <button class="star-btn ${m.flagged ? 'starred' : ''}" data-uid="${m.uid}" title="Tärn">${m.flagged ? '★' : '☆'}</button>
+          <span class="unread-dot" title="${m.seen ? 'Loetud' : 'Lugemata'}"></span>
         </div>
         <div class="avatar" style="background:${av.color}">${escapeHtml(av.initials)}</div>
         <span class="msg-sender">${escapeHtml(av.name)}</span>
@@ -526,6 +529,12 @@ async function openMessage(uid) {
     const listItem = state.messages.find((m) => m.uid === uid);
     if (listItem && !listItem.seen) {
       listItem.seen = true;
+      const curFolder = state.folders.find((f) => f.path === state.currentFolder);
+      if (curFolder && curFolder.unseen > 0) {
+        curFolder.unseen -= 1;
+        renderFolders();
+      }
+      renderSmartCategories();
       renderMessageList();
       loadFolders().catch(() => {});
     } else {
@@ -922,11 +931,21 @@ function bindEvents() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ folder: m.folder, seen: false })
     });
+    m.seen = false;
     const item = state.messages.find((x) => x.uid === m.uid);
-    if (item) item.seen = false;
+    if (item && item.seen) {
+      item.seen = false;
+      const curFolder = state.folders.find((f) => f.path === state.currentFolder);
+      if (curFolder) {
+        curFolder.unseen = (curFolder.unseen || 0) + 1;
+        renderFolders();
+      }
+    }
+    renderSmartCategories();
     renderMessageList();
     loadFolders().catch(() => {});
     showToast('Märgitud lugemata');
+    closeReaderModal();
   });
 
   $('move-folder-select').addEventListener('change', async (e) => {

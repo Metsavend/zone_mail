@@ -684,38 +684,68 @@ app.get('/api/messages', requireAuth, async (req, res) => {
         let total = exists;
 
         if (useSearch) {
-          const criteria = {};
-          if (filter === 'unread') criteria.seen = false;
-          if (filter === 'starred') criteria.flagged = true;
-          if (q) {
-            criteria.or = [
-              { subject: q },
-              { from: q },
-              { body: q }
-            ];
-          }
-
           let uids = [];
-          try {
-            uids = await client.search(criteria, { uid: true });
-          } catch (_) {
-            // Fallback if server dislikes OR search
-            const fallback = {};
-            if (filter === 'unread') fallback.seen = false;
-            if (filter === 'starred') fallback.flagged = true;
-            if (q) fallback.subject = q;
-            uids = await client.search(fallback, { uid: true });
+
+          // Fast path for Unread filter without text query on large mailboxes (e.g. 30,000+ emails):
+          // scan recent window first instead of streaming 30,000+ UIDs on page 1
+          if (filter === 'unread' && !q && exists > 2000) {
+            const windowSize = Math.max(1500, page * limit * 8);
+            const winStart = Math.max(1, exists - windowSize + 1);
+            const recentRes = await client.search({ seq: `${winStart}:${exists}`, seen: false }, { uid: true });
+            const recentUids = Array.isArray(recentRes) ? recentRes : [];
+
+            if (recentUids.length >= page * limit || winStart === 1) {
+              recentUids.sort((a, b) => b - a);
+              let unseenTotal = recentUids.length;
+              try {
+                const st = await client.status(folder, { unseen: true });
+                if (typeof st?.unseen === 'number') unseenTotal = st.unseen;
+              } catch (_) {}
+              total = unseenTotal;
+              const startIdx = (page - 1) * limit;
+              const pageUids = recentUids.slice(startIdx, startIdx + limit);
+              if (pageUids.length === 0) {
+                return { folder, page, limit, total, messages: [] };
+              }
+              fetchTarget = pageUids;
+              fetchOptions = { uid: true };
+            }
           }
 
-          uids.sort((a, b) => b - a); // newest UID first
-          total = uids.length;
-          const startIdx = (page - 1) * limit;
-          const pageUids = uids.slice(startIdx, startIdx + limit);
-          if (pageUids.length === 0) {
-            return { folder, page, limit, total, messages: [] };
+          if (!fetchTarget) {
+            const criteria = {};
+            if (filter === 'unread') criteria.seen = false;
+            if (filter === 'starred') criteria.flagged = true;
+            if (q) {
+              criteria.or = [
+                { subject: q },
+                { from: q },
+                { body: q }
+              ];
+            }
+
+            try {
+              const resUids = await client.search(criteria, { uid: true });
+              uids = Array.isArray(resUids) ? resUids : [];
+            } catch (_) {
+              const fallback = {};
+              if (filter === 'unread') fallback.seen = false;
+              if (filter === 'starred') fallback.flagged = true;
+              if (q) fallback.subject = q;
+              const resUids = await client.search(fallback, { uid: true });
+              uids = Array.isArray(resUids) ? resUids : [];
+            }
+
+            uids.sort((a, b) => b - a);
+            total = uids.length;
+            const startIdx = (page - 1) * limit;
+            const pageUids = uids.slice(startIdx, startIdx + limit);
+            if (pageUids.length === 0) {
+              return { folder, page, limit, total, messages: [] };
+            }
+            fetchTarget = pageUids;
+            fetchOptions = { uid: true };
           }
-          fetchTarget = pageUids;
-          fetchOptions = { uid: true };
         } else {
           // Fast sequence-number range fetch — instant even on 31,000+ emails!
           const endSeq = exists - (page - 1) * limit;

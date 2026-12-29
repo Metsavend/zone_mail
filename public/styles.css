@@ -697,16 +697,24 @@ button, input, select, textarea {
 .msg-row {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   padding: 11px 20px;
   border-bottom: 1px solid var(--border);
   cursor: pointer;
-  transition: background 0.1s;
+  transition: background 0.12s, opacity 0.12s;
   position: relative;
+}
+
+.msg-row.unread {
+  background: rgba(79, 140, 255, 0.055);
 }
 
 .msg-row:hover {
   background: var(--bg-hover);
+}
+
+.msg-row.unread:hover {
+  background: rgba(79, 140, 255, 0.095);
 }
 
 .msg-row.selected {
@@ -717,11 +725,28 @@ button, input, select, textarea {
   content: '';
   position: absolute;
   left: 0;
-  top: 6px;
-  bottom: 6px;
-  width: 3px;
+  top: 4px;
+  bottom: 4px;
+  width: 3.5px;
   border-radius: 0 3px 3px 0;
   background: var(--accent);
+}
+
+.unread-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: transparent;
+}
+
+.msg-row.unread .unread-dot {
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(79, 140, 255, 0.75);
+}
+
+.msg-row:not(.unread) .avatar {
+  opacity: 0.7;
 }
 
 .msg-row-checks {
@@ -765,10 +790,11 @@ button, input, select, textarea {
 }
 
 .msg-sender {
-  width: 210px;
+  width: 200px;
   flex-shrink: 0;
   font-size: 13.5px;
-  font-weight: 500;
+  font-weight: 400;
+  color: var(--text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -793,7 +819,8 @@ button, input, select, textarea {
 
 .msg-subject {
   font-size: 13.5px;
-  color: var(--text-primary);
+  font-weight: 400;
+  color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -814,6 +841,11 @@ button, input, select, textarea {
 .msg-row.unread .msg-subject {
   font-weight: 700;
   color: var(--text-primary);
+}
+
+.msg-row.unread .msg-date {
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .msg-tags {
