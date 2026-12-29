@@ -36,7 +36,7 @@ const state = {
   demo: false,
   folders: [],
   currentFolder: 'INBOX',
-  activeCategory: 'all', // 'all' or rule.id
+  activeCategory: '__other__', // 'all' | '__other__' | rule.id
   activeFilter: 'all', // 'all' | 'unread' | 'starred' | 'attachments'
   searchQuery: '',
   page: 1,
@@ -251,7 +251,7 @@ function renderSmartCategories() {
     </button>
   `;
 
-  container.innerHTML = ruleBtns + otherBtn;
+  container.innerHTML = otherBtn + ruleBtns;
   container.querySelectorAll('.nav-item').forEach((btn) => {
     btn.addEventListener('click', () => {
       const cat = btn.dataset.category;
