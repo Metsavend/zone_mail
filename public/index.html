@@ -4,11 +4,19 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Zone Mail — Modernne veebimeil</title>
-  <link rel="stylesheet" href="styles.css?v=7" />
+  <link rel="stylesheet" href="styles.css?v=8" />
 </head>
 <body>
+  <!-- INITIAL BOOT LOADER (SHOWN ON F5 UNTIL SESSION CHECK COMPLETES) -->
+  <div id="boot-loader" class="boot-loader">
+    <div class="boot-loader-card">
+      <div class="spinner"></div>
+      <div class="boot-loader-title">Laen postkasti…</div>
+    </div>
+  </div>
+
   <!-- LOGIN SCREEN -->
-  <div id="login-view" class="login-screen">
+  <div id="login-view" class="login-screen hidden">
     <div class="login-card">
       <div class="login-brand">
         <div class="brand-logo">
@@ -393,6 +401,6 @@
   <!-- TOAST -->
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

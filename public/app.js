@@ -218,16 +218,44 @@ function applyAccent(color) {
 }
 
 // --- VIEWS ---
+function renderMessagesSkeleton(label = 'Laen postkasti kirju…') {
+  const rows = Array.from({ length: 9 }, () => `
+    <div class="skeleton-row">
+      <div class="skel-box skel-avatar"></div>
+      <div class="skel-box skel-sender"></div>
+      <div class="skel-box skel-subject"></div>
+      <div class="skel-box skel-date"></div>
+    </div>
+  `).join('');
+  $('messages-container').innerHTML = `
+    <div class="list-loading-banner">
+      <div class="spinner"></div>
+      <span>${escapeHtml(label)}</span>
+    </div>
+    ${rows}
+  `;
+}
+
+function renderSidebarSkeleton() {
+  const items = Array.from({ length: 5 }, () => '<div class="skel-box sidebar-skel"></div>').join('');
+  if (!$('smart-categories-list').children.length) $('smart-categories-list').innerHTML = items;
+  if (!$('folders-list').children.length) $('folders-list').innerHTML = items;
+}
+
 function showLoginView() {
+  $('boot-loader').classList.add('hidden');
   $('login-view').classList.remove('hidden');
   $('app-view').classList.add('hidden');
 }
 
 function showAppView() {
+  $('boot-loader').classList.add('hidden');
   $('login-view').classList.add('hidden');
   $('app-view').classList.remove('hidden');
   $('user-email-pill').textContent = state.userEmail;
   $('demo-badge').classList.toggle('hidden', !state.demo);
+  renderSidebarSkeleton();
+  renderMessagesSkeleton();
 }
 
 // --- RENDER SIDEBAR ---
@@ -365,8 +393,7 @@ async function loadFolders() {
 }
 
 async function loadMessages() {
-  const container = $('messages-container');
-  container.innerHTML = '<div class="list-state"><div class="spinner"></div>Laen kirju…</div>';
+  renderMessagesSkeleton('Laen kirju…');
   updateCurrentViewTitle();
 
   const params = new URLSearchParams({
@@ -724,8 +751,7 @@ function bindEvents() {
       state.userEmail = data.email;
       state.demo = false;
       showAppView();
-      await loadFolders();
-      await loadMessages();
+      await Promise.all([loadMessages(), loadFolders()]);
       showToast('Sisse logitud!');
     } catch (err) {
       errEl.textContent = err.message;
@@ -743,8 +769,7 @@ function bindEvents() {
       state.userEmail = data.email;
       state.demo = true;
       showAppView();
-      await loadFolders();
-      await loadMessages();
+      await Promise.all([loadMessages(), loadFolders()]);
       showToast('Demo-postkast avatud!');
     } catch (err) {
       showToast(err.message);
@@ -822,8 +847,7 @@ function bindEvents() {
 
   // Refresh
   $('refresh-btn').addEventListener('click', async () => {
-    await loadFolders();
-    await loadMessages();
+    await Promise.all([loadMessages(), loadFolders()]);
     showToast('Postkast värskendatud');
   });
 
@@ -1136,8 +1160,7 @@ async function init() {
       state.userEmail = me.email;
       state.demo = Boolean(me.demo);
       showAppView();
-      await loadFolders();
-      await loadMessages();
+      await Promise.all([loadMessages(), loadFolders()]);
       return;
     }
   } catch (_) {}
