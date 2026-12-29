@@ -486,8 +486,8 @@ app.post('/api/demo', (req, res) => {
     demoMessages: getDemoMessages(),
     config: {
       email: 'demo@zone.ee',
-      imapHost: 'imap.zone.ee',
-      smtpHost: 'smtp.zone.ee'
+      imapHost: 'imap.zone.eu',
+      smtpHost: 'smtp.zone.eu'
     },
     lastActive: Date.now()
   });
@@ -505,9 +505,9 @@ app.post('/api/login', async (req, res) => {
     email,
     password,
     rememberMe = false,
-    imapHost = 'imap.zone.ee',
+    imapHost = 'imap.zone.eu',
     imapPort = 993,
-    smtpHost = 'smtp.zone.ee',
+    smtpHost = 'smtp.zone.eu',
     smtpPort = 465
   } = req.body || {};
 
@@ -531,10 +531,10 @@ app.post('/api/login', async (req, res) => {
   const config = {
     email: cleanEmail,
     password: String(password),
-    imapHost: LOCK_ZONE_HOSTS ? 'imap.zone.ee' : (String(imapHost).trim() || 'imap.zone.ee'),
+    imapHost: LOCK_ZONE_HOSTS ? 'imap.zone.eu' : (String(imapHost).trim() || 'imap.zone.eu'),
     imapPort: LOCK_ZONE_HOSTS ? 993 : (Number(imapPort) || 993),
     imapSecure: LOCK_ZONE_HOSTS ? true : (Number(imapPort) !== 143),
-    smtpHost: LOCK_ZONE_HOSTS ? 'smtp.zone.ee' : (String(smtpHost).trim() || 'smtp.zone.ee'),
+    smtpHost: LOCK_ZONE_HOSTS ? 'smtp.zone.eu' : (String(smtpHost).trim() || 'smtp.zone.eu'),
     smtpPort: LOCK_ZONE_HOSTS ? 465 : (Number(smtpPort) || 465)
   };
 

@@ -1,6 +1,6 @@
 # Zone Mail — Modernne HTML/Node.js veebimeil
 
-Kiire, puhas ja nutikate kategooriatega veebipõhine meilirakendus, mis ühendub otse **Zone.ee** IMAP (`imap.zone.ee:993`) ja SMTP (`smtp.zone.ee:465`) serveritega.
+Kiire, puhas ja nutikate kategooriatega veebipõhine meilirakendus, mis ühendub otse **Zone.ee** IMAP (`imap.zone.eu:993`) ja SMTP (`smtp.zone.eu:465`) serveritega.
 
 ## Funktsioonid
 - **Modernne tume ja hele teema** (ühe klikiga vahetatav)
@@ -27,7 +27,7 @@ Zone.ee virtuaalserveris (Pakett II / III) on sisseehitatud Node.js rakenduste t
 
 ## Turvalisuse seaded avalikus serveris (keskkonnamuutujad)
 - `HOST=0.0.0.0` ja `PORT=3000` (või Zone määratud port)
-- `LOCK_ZONE_HOSTS=true` — lubab ühenduda ainult `imap.zone.ee:993` ja `smtp.zone.ee:465` pihta (välistab serveri kuritarvitamise teiste serverite skännimiseks)
+- `LOCK_ZONE_HOSTS=true` — lubab ühenduda ainult `imap.zone.eu:993` ja `smtp.zone.eu:465` pihta (välistab serveri kuritarvitamise teiste serverite skännimiseks)
 - `DISABLE_DEMO=true` — lülitab demo-režiimi avalikus serveris välja
 - `ALLOWED_DOMAIN=sinudomeen.ee` — *(valikuline)* lubab sisse logida ainult sinu domeeni aadressidel
 - `ALLOWED_EMAILS=sina@sinudomeen.ee` — *(valikuline)* lubab sisse logida ainult konkreetsel e-posti aadressil
