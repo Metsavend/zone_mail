@@ -22,6 +22,12 @@ const DEFAULT_SMART_RULES = [
     name: 'Uudiskirjad & Pakkumised',
     color: '#f59e0b',
     keywords: ['newsletter', 'pakkumine', 'soodustus', 'kampaania', 'digest', 'minuvalik', 'quora', 'uudiskiri', 'unsubscribe']
+  },
+  {
+    id: 'aliexpress',
+    name: 'AliExpress',
+    color: '#ef4444',
+    keywords: ['aliexpress', 'cainiao', 'alibaba']
   }
 ];
 
@@ -48,7 +54,22 @@ function loadSmartRules() {
     const saved = localStorage.getItem('zm_smart_rules');
     if (saved) {
       const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        if (!localStorage.getItem('zm_added_aliexpress')) {
+          const hasAli = parsed.some((r) => r.id === 'aliexpress' || /aliexpress/i.test(r.name));
+          if (!hasAli) {
+            parsed.push({
+              id: 'aliexpress',
+              name: 'AliExpress',
+              color: '#ef4444',
+              keywords: ['aliexpress', 'cainiao', 'alibaba']
+            });
+            localStorage.setItem('zm_smart_rules', JSON.stringify(parsed));
+          }
+          localStorage.setItem('zm_added_aliexpress', '1');
+        }
+        return parsed;
+      }
     }
   } catch (_) {}
   return DEFAULT_SMART_RULES;
@@ -214,7 +235,23 @@ function renderSmartCategories() {
     `;
   }).join('');
 
-  container.innerHTML = ruleBtns;
+  const otherMatched = state.messages.filter((m) => matchCategories(m).length === 0);
+  const otherCount = otherMatched.length;
+  const otherLatest = otherCount > 0 ? formatDateShort(otherMatched[0].date) : '';
+  const otherBtn = `
+    <button class="nav-item ${state.activeCategory === '__other__' ? 'active' : ''}" data-category="__other__" title="${otherCount > 0 ? `Viimane kiri: ${formatDateFull(otherMatched[0].date)}` : 'Sellel lehel kirju pole'}">
+      <span class="nav-item-left">
+        <span class="cat-dot" style="background: var(--text-muted)"></span>
+        <span class="nav-item-text">
+          <span class="nav-item-label">Muud kirjad</span>
+          ${otherLatest ? `<span class="nav-item-sub">Viimane: ${escapeHtml(otherLatest)}</span>` : ''}
+        </span>
+      </span>
+      ${otherCount > 0 ? `<span class="nav-badge">${otherCount}</span>` : ''}
+    </button>
+  `;
+
+  container.innerHTML = ruleBtns + otherBtn;
   container.querySelectorAll('.nav-item').forEach((btn) => {
     btn.addEventListener('click', () => {
       const cat = btn.dataset.category;
@@ -273,7 +310,9 @@ function renderFolders() {
 function updateCurrentViewTitle() {
   const folder = state.folders.find((f) => f.path === state.currentFolder);
   const fName = folder ? folderLabel(folder) : state.currentFolder;
-  if (state.activeCategory !== 'all') {
+  if (state.activeCategory === '__other__') {
+    $('current-view-title').textContent = `${fName} · Muud kirjad`;
+  } else if (state.activeCategory !== 'all') {
     const rule = state.rules.find((r) => r.id === state.activeCategory);
     $('current-view-title').textContent = rule ? `${fName} · ${rule.name}` : fName;
   } else {
@@ -318,7 +357,9 @@ async function loadMessages() {
 
 function getVisibleMessages() {
   let list = state.messages;
-  if (state.activeCategory !== 'all') {
+  if (state.activeCategory === '__other__') {
+    list = list.filter((m) => matchCategories(m).length === 0);
+  } else if (state.activeCategory !== 'all') {
     list = list.filter((m) => matchCategories(m).some((c) => c.id === state.activeCategory));
   }
   const liveQ = $('search-input').value.trim().toLowerCase();
