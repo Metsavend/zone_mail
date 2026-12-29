@@ -573,6 +573,11 @@ button, input, select, textarea {
   color: var(--text-secondary);
 }
 
+.nav-badge.has-unread {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .nav-item.active .nav-badge {
   background: var(--accent);
   color: #fff;

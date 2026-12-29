@@ -40,7 +40,7 @@ const state = {
   activeFilter: 'all', // 'all' | 'unread' | 'starred' | 'attachments'
   searchQuery: '',
   page: 1,
-  limit: 50,
+  limit: Number(localStorage.getItem('zm_page_size')) || 100,
   total: 0,
   messages: [],
   selectedUids: new Set(),
@@ -220,9 +220,10 @@ function renderSmartCategories() {
   const ruleBtns = state.rules.map((rule) => {
     const matched = state.messages.filter((m) => matchCategories(m).some((c) => c.id === rule.id));
     const count = matched.length;
+    const unreadCount = matched.filter((m) => !m.seen).length;
     const latestDate = count > 0 ? formatDateShort(matched[0].date) : '';
     return `
-      <button class="nav-item ${state.activeCategory === rule.id ? 'active' : ''}" data-category="${escapeHtml(rule.id)}" title="${count > 0 ? `Viimane kiri: ${formatDateFull(matched[0].date)}` : 'Sellel lehel kirju pole'}">
+      <button class="nav-item ${state.activeCategory === rule.id ? 'active' : ''}" data-category="${escapeHtml(rule.id)}" title="${count > 0 ? `Viimane kiri: ${formatDateFull(matched[0].date)} (${unreadCount} lugemata)` : 'Sellel lehel kirju pole'}">
         <span class="nav-item-left">
           <span class="cat-dot" style="background: ${escapeHtml(rule.color)}"></span>
           <span class="nav-item-text">
@@ -230,16 +231,17 @@ function renderSmartCategories() {
             ${latestDate ? `<span class="nav-item-sub">Viimane: ${escapeHtml(latestDate)}</span>` : ''}
           </span>
         </span>
-        ${count > 0 ? `<span class="nav-badge">${count}</span>` : ''}
+        ${count > 0 ? `<span class="nav-badge ${unreadCount > 0 ? 'has-unread' : ''}">${count}</span>` : ''}
       </button>
     `;
   }).join('');
 
   const otherMatched = state.messages.filter((m) => matchCategories(m).length === 0);
   const otherCount = otherMatched.length;
+  const otherUnread = otherMatched.filter((m) => !m.seen).length;
   const otherLatest = otherCount > 0 ? formatDateShort(otherMatched[0].date) : '';
   const otherBtn = `
-    <button class="nav-item ${state.activeCategory === '__other__' ? 'active' : ''}" data-category="__other__" title="${otherCount > 0 ? `Viimane kiri: ${formatDateFull(otherMatched[0].date)}` : 'Sellel lehel kirju pole'}">
+    <button class="nav-item ${state.activeCategory === '__other__' ? 'active' : ''}" data-category="__other__" title="${otherCount > 0 ? `Viimane kiri: ${formatDateFull(otherMatched[0].date)} (${otherUnread} lugemata)` : 'Sellel lehel kirju pole'}">
       <span class="nav-item-left">
         <span class="cat-dot" style="background: var(--text-muted)"></span>
         <span class="nav-item-text">
@@ -247,7 +249,7 @@ function renderSmartCategories() {
           ${otherLatest ? `<span class="nav-item-sub">Viimane: ${escapeHtml(otherLatest)}</span>` : ''}
         </span>
       </span>
-      ${otherCount > 0 ? `<span class="nav-badge">${otherCount}</span>` : ''}
+      ${otherCount > 0 ? `<span class="nav-badge ${otherUnread > 0 ? 'has-unread' : ''}">${otherCount}</span>` : ''}
     </button>
   `;
 
@@ -814,8 +816,10 @@ function bindEvents() {
   });
 
   // Pagination & page size
+  $('page-size-select').value = String(state.limit);
   $('page-size-select').addEventListener('change', (e) => {
-    state.limit = Number(e.target.value) || 50;
+    state.limit = Number(e.target.value) || 100;
+    localStorage.setItem('zm_page_size', String(state.limit));
     state.page = 1;
     loadMessages();
   });
