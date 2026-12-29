@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="et" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zone Mail — Modernne veebimeil</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- LOGIN SCREEN -->
+  <div id="login-view" class="login-screen">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="brand-logo">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="4" width="20" height="16" rx="3" />
+            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+          </svg>
+        </div>
+        <div>
+          <h1>Zone Mail</h1>
+          <p>Kiire, puhas ja nutikate filtritega meiliklient</p>
+        </div>
+      </div>
+
+      <form id="login-form" class="login-form">
+        <div class="field">
+          <label for="login-email">E-posti aadress</label>
+          <input id="login-email" type="email" placeholder="nimi@sinudomeen.ee" required autocomplete="email" />
+        </div>
+
+        <div class="field">
+          <label for="login-password">Parool</label>
+          <input id="login-password" type="password" placeholder="••••••••••••" required autocomplete="current-password" />
+        </div>
+
+        <label class="remember-row">
+          <input id="login-remember" type="checkbox" checked />
+          <span>Hoia mind sisselogituna (30 päeva)</span>
+        </label>
+
+        <details class="advanced-settings">
+          <summary>Serveri seaded (vaikimisi Zone.ee)</summary>
+          <div class="advanced-grid">
+            <div class="field">
+              <label for="imap-host">IMAP server</label>
+              <input id="imap-host" type="text" value="imap.zone.ee" />
+            </div>
+            <div class="field">
+              <label for="imap-port">IMAP port</label>
+              <input id="imap-port" type="number" value="993" />
+            </div>
+            <div class="field">
+              <label for="smtp-host">SMTP server</label>
+              <input id="smtp-host" type="text" value="smtp.zone.ee" />
+            </div>
+            <div class="field">
+              <label for="smtp-port">SMTP port</label>
+              <input id="smtp-port" type="number" value="465" />
+            </div>
+          </div>
+        </details>
+
+        <div id="login-error" class="form-error hidden"></div>
+
+        <button type="submit" id="login-submit" class="btn btn-primary btn-full">
+          Logi sisse Zone postkasti
+        </button>
+
+        <div class="login-divider"><span>või</span></div>
+
+        <button type="button" id="demo-btn" class="btn btn-secondary btn-full">
+          Proovi demo-postkastiga
+        </button>
+
+        <p class="login-note">
+          Sessioon on krüpteeritud (AES-256) ja seotud ainult selle brauseri turvaküpsisega.
+        </p>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN APP SHELL -->
+  <div id="app-view" class="app-shell hidden">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="sidebar-toggle" class="icon-btn mobile-only" title="Menüü">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div class="topbar-brand">
+          <span class="brand-dot"></span>
+          <span class="brand-title">Zone Mail</span>
+          <span id="demo-badge" class="badge-demo hidden">DEMO</span>
+        </div>
+      </div>
+
+      <div class="topbar-search">
+        <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="search-input" type="search" placeholder="Otsi kirju saatja, teema või sisu järgi (Enter serveri otsinguks)..." />
+        <button id="search-clear" class="icon-btn-sm hidden" title="Tühjenda otsing">✕</button>
+      </div>
+
+      <div class="topbar-right">
+        <button id="refresh-btn" class="icon-btn" title="Värskenda kirju (R)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+        </button>
+        <button id="theme-toggle" class="icon-btn" title="Vaheta heledat / tumedat teemat">
+          <svg id="theme-icon-sun" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg id="theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+        <div class="user-pill" id="user-email-pill"></div>
+        <button id="logout-btn" class="btn btn-ghost btn-sm" title="Logi välja">Logi välja</button>
+      </div>
+    </header>
+
+    <!-- 2-PANE WORKSPACE (SIDEBAR + FULL-WIDTH LIST) -->
+    <div class="workspace">
+      <!-- PANE 1: SIDEBAR -->
+      <aside id="sidebar" class="sidebar">
+        <button id="compose-btn" class="btn btn-primary compose-btn">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span>Kirjuta kiri</span>
+        </button>
+
+        <div class="sidebar-section">
+          <div class="sidebar-section-header">
+            <span>Nutikad vaated</span>
+            <button id="add-rule-btn" class="icon-btn-sm" title="Lisa või muuda kategooriaid">+</button>
+          </div>
+          <nav id="smart-categories-list" class="nav-list"></nav>
+        </div>
+
+        <div class="sidebar-section">
+          <div class="sidebar-section-header">
+            <span>Kaustad</span>
+          </div>
+          <nav id="folders-list" class="nav-list"></nav>
+        </div>
+      </aside>
+
+      <!-- PANE 2: FULL-WIDTH MESSAGE LIST -->
+      <section class="message-list-pane">
+        <div class="list-header">
+          <div class="list-header-top">
+            <div class="list-title-row">
+              <label class="checkbox-wrap" title="Vali kõik">
+                <input type="checkbox" id="select-all-checkbox" />
+              </label>
+              <h2 id="current-view-title">Sisendkast</h2>
+              <span id="list-count-badge" class="muted-count"></span>
+            </div>
+
+            <!-- QUICK FILTER PILLS -->
+            <div class="filter-pills" id="quick-filters">
+              <button class="pill active" data-filter="all">Kõik</button>
+              <button class="pill" data-filter="unread">Lugemata</button>
+              <button class="pill" data-filter="starred">Tärniga</button>
+              <button class="pill" data-filter="attachments">Manusega</button>
+            </div>
+          </div>
+
+          <!-- BULK ACTION BAR -->
+          <div id="bulk-bar" class="bulk-bar hidden">
+            <span id="bulk-count">0 valitud</span>
+            <div class="bulk-actions">
+              <button class="btn-chip" data-bulk="markRead" title="Märgi loetuks">Loetud</button>
+              <button class="btn-chip" data-bulk="markUnread" title="Märgi lugemata">Lugemata</button>
+              <button class="btn-chip" data-bulk="star" title="Lisa tärn">★</button>
+              <button class="btn-chip btn-chip-danger" data-bulk="delete" title="Kustuta">Kustuta</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="messages-container" class="messages-scroll"></div>
+
+        <div class="pagination-bar">
+          <span id="pagination-info" class="pagination-info">—</span>
+          <div class="pagination-btns">
+            <button id="prev-page-btn" class="icon-btn-sm" title="Eelmine leht" disabled>‹</button>
+            <button id="next-page-btn" class="icon-btn-sm" title="Järgmine leht" disabled>›</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- FULL-WINDOW EMAIL READER DIALOG -->
+  <div id="reader-modal" class="modal-backdrop reader-backdrop hidden">
+    <div class="modal-card reader-dialog" role="dialog" aria-modal="true">
+      <div class="reading-toolbar">
+        <div class="reading-toolbar-left">
+          <button id="reply-btn" class="btn btn-primary btn-sm">↩ Vasta</button>
+          <button id="forward-btn" class="btn btn-secondary btn-sm">↪ Edasta</button>
+          <button id="toggle-star-btn" class="icon-btn" title="Lisa/eemalda tärn">☆</button>
+          <button id="toggle-unread-btn" class="icon-btn" title="Märgi lugemata">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+          </button>
+          <select id="move-folder-select" class="select-sm" title="Liiguta kausta">
+            <option value="">Liiguta kausta…</option>
+          </select>
+          <button id="delete-msg-btn" class="icon-btn danger" title="Kustuta kiri">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+          </button>
+        </div>
+        <div class="reading-toolbar-right">
+          <button id="email-bg-toggle" class="btn btn-ghost btn-sm" title="Vaheta kirja sisu tausta (hele/tume)">Tume paber</button>
+          <button id="reader-close-btn" class="icon-btn" title="Sulge (Esc)">✕</button>
+        </div>
+      </div>
+
+      <div id="reader-scroll-body" class="reader-scroll-body">
+        <div class="email-header">
+          <div class="email-subject-row">
+            <h1 id="detail-subject"></h1>
+            <div id="detail-categories" class="category-chips"></div>
+          </div>
+          <div class="email-meta">
+            <div id="detail-avatar" class="avatar avatar-lg"></div>
+            <div class="email-meta-info">
+              <div class="email-from-line">
+                <strong id="detail-from-name"></strong>
+                <span id="detail-from-addr" class="muted"></span>
+              </div>
+              <div class="email-to-line muted">
+                Kellele: <span id="detail-to"></span>
+              </div>
+            </div>
+            <div id="detail-date" class="email-date muted"></div>
+          </div>
+          <div id="detail-attachments" class="attachments-bar hidden"></div>
+        </div>
+
+        <div class="email-body-wrap">
+          <iframe id="email-iframe" sandbox="allow-popups allow-popups-to-escape-sandbox" title="Kirja sisu"></iframe>
+        </div>
+
+        <!-- INLINE REPLY / FORWARD COMPOSER -->
+        <div id="inline-reply-box" class="inline-reply-box hidden">
+          <div class="inline-reply-header">
+            <span id="inline-reply-mode-label">Vastan kirjale</span>
+            <button type="button" id="inline-reply-close" class="icon-btn-sm" title="Sulge vastamine">✕</button>
+          </div>
+          <form id="inline-reply-form" class="inline-reply-form">
+            <input type="hidden" id="inline-in-reply-to" />
+            <div class="inline-reply-fields">
+              <div class="inline-field">
+                <label for="inline-to">Kellele</label>
+                <input id="inline-to" type="text" required placeholder="saaja@domeen.ee" />
+              </div>
+              <div class="inline-field">
+                <label for="inline-cc">Koopia</label>
+                <input id="inline-cc" type="text" placeholder="valikuline" />
+              </div>
+              <div class="inline-field">
+                <label for="inline-subject">Teema</label>
+                <input id="inline-subject" type="text" />
+              </div>
+            </div>
+            <textarea id="inline-body" rows="6" placeholder="Kirjuta oma vastus siia…"></textarea>
+            <div class="inline-reply-footer">
+              <div class="inline-reply-footer-left">
+                <label class="file-picker-btn">
+                  <input type="file" id="inline-files" multiple hidden />
+                  📎 Lisa manuseid
+                </label>
+                <span id="inline-files-label" class="muted small"></span>
+              </div>
+              <div class="compose-actions">
+                <button type="button" id="inline-cancel-btn" class="btn btn-ghost btn-sm">Loobu</button>
+                <button type="submit" id="inline-send-btn" class="btn btn-primary btn-sm">Saada vastus</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMPOSE MODAL -->
+  <div id="compose-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-compose">
+      <div class="modal-header">
+        <h3 id="compose-title">Uus kiri</h3>
+        <button id="compose-close" class="icon-btn-sm">✕</button>
+      </div>
+      <form id="compose-form" class="compose-form">
+        <input type="hidden" id="compose-in-reply-to" />
+        <div class="compose-row">
+          <label for="compose-to">Kellele</label>
+          <input id="compose-to" type="text" placeholder="saaja@domeen.ee" required />
+        </div>
+        <div class="compose-row">
+          <label for="compose-cc">Koopia</label>
+          <input id="compose-cc" type="text" placeholder="valikuline" />
+        </div>
+        <div class="compose-row">
+          <label for="compose-subject">Teema</label>
+          <input id="compose-subject" type="text" placeholder="Kirja teema" />
+        </div>
+        <textarea id="compose-body" rows="12" placeholder="Kirjuta oma sõnum siia..."></textarea>
+        <div class="compose-footer">
+          <label class="file-picker-btn">
+            <input type="file" id="compose-files" multiple hidden />
+            📎 Lisa manuseid
+          </label>
+          <span id="compose-files-label" class="muted small"></span>
+          <div class="compose-actions">
+            <button type="button" id="compose-cancel" class="btn btn-ghost">Loobu</button>
+            <button type="submit" id="compose-send" class="btn btn-primary">Saada kiri</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- SMART RULES MODAL -->
+  <div id="rules-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Nutikad kategooriad ja filtrid</h3>
+        <button id="rules-close" class="icon-btn-sm">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted small">Kirjad märgistatakse automaatselt saatja ja teema märksõnade järgi. Saad lisada oma reegleid.</p>
+        <div id="rules-editor-list" class="rules-editor-list"></div>
+        <form id="add-rule-form" class="add-rule-form">
+          <input id="new-rule-name" type="text" placeholder="Nimi (nt Pangad, Auto)" required />
+          <input id="new-rule-keywords" type="text" placeholder="Märksõnad komaga (nt lhv, swedbank, arve)" required />
+          <input id="new-rule-color" type="color" value="#4f8cff" title="Värv" />
+          <button type="submit" class="btn btn-primary btn-sm">Lisa</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

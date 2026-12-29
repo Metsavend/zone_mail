@@ -1,0 +1,17 @@
+{
+  "name": "zone-mail",
+  "version": "1.0.0",
+  "description": "Modernne HTML/Node.js meilirakendus Zone.ee IMAP/SMTP postkastile",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "express": "^4.21.2",
+    "imapflow": "^1.0.171",
+    "mailparser": "^3.7.2",
+    "multer": "^2.0.1",
+    "nodemailer": "^11.4.1"
+  }
+}
