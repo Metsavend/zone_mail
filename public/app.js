@@ -280,6 +280,7 @@ function renderSmartCategories() {
       renderMessageList();
       updateCurrentViewTitle();
       $('sidebar').classList.remove('open');
+      $('sidebar-backdrop').classList.add('hidden');
     });
   });
 }
@@ -316,6 +317,7 @@ function renderFolders() {
       renderSmartCategories();
       loadMessages();
       $('sidebar').classList.remove('open');
+      $('sidebar-backdrop').classList.add('hidden');
     });
   });
 
@@ -781,9 +783,14 @@ function bindEvents() {
     }
   });
 
-  // Sidebar mobile toggle
+  // Sidebar mobile toggle & backdrop
   $('sidebar-toggle').addEventListener('click', () => {
-    $('sidebar').classList.toggle('open');
+    const isOpen = $('sidebar').classList.toggle('open');
+    $('sidebar-backdrop').classList.toggle('hidden', !isOpen);
+  });
+  $('sidebar-backdrop').addEventListener('click', () => {
+    $('sidebar').classList.remove('open');
+    $('sidebar-backdrop').classList.add('hidden');
   });
 
   // Close reader modal on button, backdrop click, or Escape key
@@ -1036,7 +1043,12 @@ function bindEvents() {
   });
 
   // Compose modal
-  $('compose-btn').addEventListener('click', () => openCompose());
+  $('compose-btn').addEventListener('click', () => {
+    $('sidebar').classList.remove('open');
+    $('sidebar-backdrop').classList.add('hidden');
+    openCompose();
+  });
+  $('mobile-compose-fab').addEventListener('click', () => openCompose());
   $('compose-close').addEventListener('click', closeCompose);
   $('compose-cancel').addEventListener('click', closeCompose);
   $('compose-files').addEventListener('change', () => {

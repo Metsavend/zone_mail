@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Zone Mail — Modernne veebimeil</title>
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="stylesheet" href="styles.css?v=5" />
 </head>
 <body>
   <!-- LOGIN SCREEN -->
@@ -159,6 +159,7 @@
 
     <!-- 2-PANE WORKSPACE (SIDEBAR + FULL-WIDTH LIST) -->
     <div class="workspace">
+      <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
       <!-- PANE 1: SIDEBAR -->
       <aside id="sidebar" class="sidebar">
         <button id="compose-btn" class="btn btn-primary compose-btn">
@@ -231,6 +232,11 @@
             </div>
           </div>
         </div>
+
+        <!-- MOBILE FLOATING COMPOSE BUTTON -->
+        <button id="mobile-compose-fab" class="mobile-fab mobile-only" title="Kirjuta kiri">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        </button>
       </section>
     </div>
   </div>
@@ -387,6 +393,6 @@
   <!-- TOAST -->
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
