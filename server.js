@@ -634,7 +634,7 @@ app.get('/api/folders', requireAuth, async (req, res) => {
 app.get('/api/messages', requireAuth, async (req, res) => {
   const folder = String(req.query.folder || 'INBOX');
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-  const limit = Math.min(100, Math.max(10, parseInt(req.query.limit, 10) || 50));
+  const limit = Math.min(200, Math.max(10, parseInt(req.query.limit, 10) || 50));
   const q = String(req.query.q || '').trim();
   const filter = String(req.query.filter || 'all'); // all | unread | starred | attachments
 

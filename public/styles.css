@@ -530,10 +530,31 @@ button, input, select, textarea {
   min-width: 0;
 }
 
+.nav-item-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
 .nav-item-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.nav-item-sub {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-item.active .nav-item-sub {
+  color: var(--accent);
+  opacity: 0.85;
 }
 
 .cat-dot {
@@ -830,6 +851,22 @@ button, input, select, textarea {
   justify-content: space-between;
   font-size: 12.5px;
   color: var(--text-secondary);
+}
+
+.pagination-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.select-xs {
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-base);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  cursor: pointer;
 }
 
 .pagination-btns {

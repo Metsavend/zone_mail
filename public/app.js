@@ -196,31 +196,29 @@ function showAppView() {
 // --- RENDER SIDEBAR ---
 function renderSmartCategories() {
   const container = $('smart-categories-list');
-  const allBtn = `
-    <button class="nav-item ${state.activeCategory === 'all' ? 'active' : ''}" data-category="all">
-      <span class="nav-item-left">
-        <span class="cat-dot" style="background: var(--accent)"></span>
-        <span class="nav-item-label">Kõik kirjad</span>
-      </span>
-    </button>
-  `;
   const ruleBtns = state.rules.map((rule) => {
-    const count = state.messages.filter((m) => matchCategories(m).some((c) => c.id === rule.id)).length;
+    const matched = state.messages.filter((m) => matchCategories(m).some((c) => c.id === rule.id));
+    const count = matched.length;
+    const latestDate = count > 0 ? formatDateShort(matched[0].date) : '';
     return `
-      <button class="nav-item ${state.activeCategory === rule.id ? 'active' : ''}" data-category="${escapeHtml(rule.id)}">
+      <button class="nav-item ${state.activeCategory === rule.id ? 'active' : ''}" data-category="${escapeHtml(rule.id)}" title="${count > 0 ? `Viimane kiri: ${formatDateFull(matched[0].date)}` : 'Sellel lehel kirju pole'}">
         <span class="nav-item-left">
           <span class="cat-dot" style="background: ${escapeHtml(rule.color)}"></span>
-          <span class="nav-item-label">${escapeHtml(rule.name)}</span>
+          <span class="nav-item-text">
+            <span class="nav-item-label">${escapeHtml(rule.name)}</span>
+            ${latestDate ? `<span class="nav-item-sub">Viimane: ${escapeHtml(latestDate)}</span>` : ''}
+          </span>
         </span>
         ${count > 0 ? `<span class="nav-badge">${count}</span>` : ''}
       </button>
     `;
   }).join('');
 
-  container.innerHTML = allBtn + ruleBtns;
+  container.innerHTML = ruleBtns;
   container.querySelectorAll('.nav-item').forEach((btn) => {
     btn.addEventListener('click', () => {
-      state.activeCategory = btn.dataset.category;
+      const cat = btn.dataset.category;
+      state.activeCategory = state.activeCategory === cat ? 'all' : cat;
       renderSmartCategories();
       renderMessageList();
       updateCurrentViewTitle();
@@ -774,7 +772,12 @@ function bindEvents() {
     });
   });
 
-  // Pagination
+  // Pagination & page size
+  $('page-size-select').addEventListener('change', (e) => {
+    state.limit = Number(e.target.value) || 50;
+    state.page = 1;
+    loadMessages();
+  });
   $('prev-page-btn').addEventListener('click', () => {
     if (state.page > 1) {
       state.page--;
