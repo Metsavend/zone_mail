@@ -36,7 +36,7 @@ const state = {
   demo: false,
   folders: [],
   currentFolder: 'INBOX',
-  activeCategory: '__other__', // 'all' | '__other__' | rule.id
+  activeCategory: '__auto__', // '__auto__' picks freshest category on first load; 'all' | '__other__' | rule.id
   activeFilter: 'all', // 'all' | 'unread' | 'starred' | 'attachments'
   searchQuery: '',
   page: 1,
@@ -231,20 +231,53 @@ function showAppView() {
 }
 
 // --- RENDER SIDEBAR ---
+function getSortedSmartViews() {
+  const views = state.rules.map((rule) => {
+    const matched = state.messages.filter((m) => matchCategories(m).some((c) => c.id === rule.id));
+    const latestTs = matched.length > 0 ? new Date(matched[0].date).getTime() : 0;
+    return {
+      id: rule.id,
+      name: rule.name,
+      color: rule.color,
+      matched,
+      latestTs
+    };
+  });
+
+  const otherMatched = state.messages.filter((m) => matchCategories(m).length === 0);
+  const otherLatestTs = otherMatched.length > 0 ? new Date(otherMatched[0].date).getTime() : 0;
+  views.push({
+    id: '__other__',
+    name: 'Muud kirjad',
+    color: 'var(--text-muted)',
+    matched: otherMatched,
+    latestTs: otherLatestTs
+  });
+
+  views.sort((a, b) => b.latestTs - a.latestTs);
+  return views;
+}
+
 function renderSmartCategories() {
   const container = $('smart-categories-list');
-  const ruleBtns = state.rules.map((rule) => {
-    const matched = state.messages.filter((m) => matchCategories(m).some((c) => c.id === rule.id));
-    const count = matched.length;
-    const unreadCount = matched.filter((m) => !m.seen).length;
-    const latestDate = count > 0 ? formatDateShort(matched[0].date) : '';
+  const views = getSortedSmartViews();
+
+  if (state.activeCategory === '__auto__') {
+    state.activeCategory = views.length > 0 && views[0].matched.length > 0 ? views[0].id : 'all';
+    updateCurrentViewTitle();
+  }
+
+  container.innerHTML = views.map((v) => {
+    const count = v.matched.length;
+    const unreadCount = v.matched.filter((m) => !m.seen).length;
+    const latestDate = count > 0 ? formatDateShort(v.matched[0].date) : '';
     const badgeLabel = unreadCount > 0 ? `${unreadCount} / ${count}` : `${count}`;
     return `
-      <button class="nav-item ${state.activeCategory === rule.id ? 'active' : ''}" data-category="${escapeHtml(rule.id)}" title="${count > 0 ? `Viimane kiri: ${formatDateFull(matched[0].date)} (${unreadCount} lugemata / ${count} kokku)` : 'Sellel lehel kirju pole'}">
+      <button class="nav-item ${state.activeCategory === v.id ? 'active' : ''}" data-category="${escapeHtml(v.id)}" title="${count > 0 ? `Viimane kiri: ${formatDateFull(v.matched[0].date)} (${unreadCount} lugemata / ${count} kokku)` : 'Sellel lehel kirju pole'}">
         <span class="nav-item-left">
-          <span class="cat-dot" style="background: ${escapeHtml(rule.color)}"></span>
+          <span class="cat-dot" style="background: ${escapeHtml(v.color)}"></span>
           <span class="nav-item-text">
-            <span class="nav-item-label">${escapeHtml(rule.name)}</span>
+            <span class="nav-item-label">${escapeHtml(v.name)}</span>
             ${latestDate ? `<span class="nav-item-sub">Viimane: ${escapeHtml(latestDate)}</span>` : ''}
           </span>
         </span>
@@ -253,25 +286,6 @@ function renderSmartCategories() {
     `;
   }).join('');
 
-  const otherMatched = state.messages.filter((m) => matchCategories(m).length === 0);
-  const otherCount = otherMatched.length;
-  const otherUnread = otherMatched.filter((m) => !m.seen).length;
-  const otherLatest = otherCount > 0 ? formatDateShort(otherMatched[0].date) : '';
-  const otherBadge = otherUnread > 0 ? `${otherUnread} / ${otherCount}` : `${otherCount}`;
-  const otherBtn = `
-    <button class="nav-item ${state.activeCategory === '__other__' ? 'active' : ''}" data-category="__other__" title="${otherCount > 0 ? `Viimane kiri: ${formatDateFull(otherMatched[0].date)} (${otherUnread} lugemata / ${otherCount} kokku)` : 'Sellel lehel kirju pole'}">
-      <span class="nav-item-left">
-        <span class="cat-dot" style="background: var(--text-muted)"></span>
-        <span class="nav-item-text">
-          <span class="nav-item-label">Muud kirjad</span>
-          ${otherLatest ? `<span class="nav-item-sub">Viimane: ${escapeHtml(otherLatest)}</span>` : ''}
-        </span>
-      </span>
-      ${otherCount > 0 ? `<span class="nav-badge ${otherUnread > 0 ? 'has-unread' : ''}">${otherBadge}</span>` : ''}
-    </button>
-  `;
-
-  container.innerHTML = otherBtn + ruleBtns;
   container.querySelectorAll('.nav-item').forEach((btn) => {
     btn.addEventListener('click', () => {
       const cat = btn.dataset.category;
@@ -334,7 +348,7 @@ function updateCurrentViewTitle() {
   const fName = folder ? folderLabel(folder) : state.currentFolder;
   if (state.activeCategory === '__other__') {
     $('current-view-title').textContent = `${fName} · Muud kirjad`;
-  } else if (state.activeCategory !== 'all') {
+  } else if (state.activeCategory !== 'all' && state.activeCategory !== '__auto__') {
     const rule = state.rules.find((r) => r.id === state.activeCategory);
     $('current-view-title').textContent = rule ? `${fName} · ${rule.name}` : fName;
   } else {
@@ -381,7 +395,7 @@ function getVisibleMessages() {
   let list = state.messages;
   if (state.activeCategory === '__other__') {
     list = list.filter((m) => matchCategories(m).length === 0);
-  } else if (state.activeCategory !== 'all') {
+  } else if (state.activeCategory !== 'all' && state.activeCategory !== '__auto__') {
     list = list.filter((m) => matchCategories(m).some((c) => c.id === state.activeCategory));
   }
   const liveQ = $('search-input').value.trim().toLowerCase();
