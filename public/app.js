@@ -45,7 +45,7 @@ const state = {
   messages: [],
   selectedUids: new Set(),
   currentMessage: null,
-  lightEmailPaper: true,
+  paperOverride: null, // null = follow app theme; 'light' | 'dark' = manual override
   rules: loadSmartRules()
 };
 
@@ -202,11 +202,13 @@ function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
   localStorage.setItem('zm_theme', theme);
   const isLight = LIGHT_THEMES.has(theme);
+  state.paperOverride = null; // Reset manual paper override when switching theme
   $('theme-icon-sun').classList.toggle('hidden', isLight);
   $('theme-icon-moon').classList.toggle('hidden', !isLight);
   document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.themeChoice === theme);
   });
+  if (state.currentMessage) renderIframeContent(state.currentMessage);
 }
 
 function applyAccent(color) {
@@ -579,7 +581,9 @@ async function openMessage(uid) {
   $('detail-subject').textContent = 'Laen kirja…';
   $('detail-categories').innerHTML = '';
   $('detail-attachments').classList.add('hidden');
-  $('email-iframe').srcdoc = '<div style="font-family:Inter,sans-serif;padding:20px;color:#64748b;">Laen kirja sisu…</div>';
+  const darkLoad = isDarkPaperActive();
+  $('email-iframe').style.background = darkLoad ? '#191b20' : '#ffffff';
+  $('email-iframe').srcdoc = `<body style="margin:0;background:${darkLoad ? '#191b20' : '#ffffff'};color:${darkLoad ? '#94a3b8' : '#64748b'};font-family:Inter,sans-serif;padding:22px;font-size:14px;">Laen kirja sisu…</body>`;
 
   try {
     const msg = await api(`/api/messages/${uid}?folder=${encodeURIComponent(state.currentFolder)}`);
@@ -638,16 +642,21 @@ function renderReadingPane(msg) {
   renderIframeContent(msg);
 }
 
-function renderIframeContent(msg) {
-  const darkPaper = !state.lightEmailPaper;
-  $('email-bg-toggle').textContent = darkPaper ? 'Hele paber' : 'Tume paber';
-  const bg = darkPaper ? '#111622' : '#ffffff';
-  const fg = darkPaper ? '#e2e8f0' : '#1e293b';
-  const bodyHtml = msg.html
-    ? msg.html
-    : `<pre style="white-space:pre-wrap;font-family:Inter,sans-serif;line-height:1.6;">${escapeHtml(msg.text || '(Kiri on tühi)')}</pre>`;
+function isDarkPaperActive() {
+  if (state.paperOverride) return state.paperOverride === 'dark';
+  const curTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+  return !LIGHT_THEMES.has(curTheme);
+}
 
-  $('email-iframe').srcdoc = `<!DOCTYPE html>
+function renderIframeContent(msg) {
+  const darkPaper = isDarkPaperActive();
+  $('email-bg-toggle').textContent = darkPaper ? 'Hele paber' : 'Tume paber';
+  $('email-iframe').style.background = darkPaper ? '#191b20' : '#ffffff';
+
+  if (!msg.html) {
+    const bg = darkPaper ? '#171b24' : '#ffffff';
+    const fg = darkPaper ? '#e2e8f0' : '#1e293b';
+    $('email-iframe').srcdoc = `<!DOCTYPE html>
 <html>
 <head>
 <meta charset="UTF-8" />
@@ -663,12 +672,60 @@ function renderIframeContent(msg) {
     line-height: 1.6;
     word-break: break-word;
   }
-  img { max-width: 100%; height: auto; }
-  a { color: #3b82f6; }
-  blockquote { border-left: 3px solid #4f8cff; padding-left: 12px; margin-left: 0; opacity: 0.85; }
+  a { color: #4f8cff; }
 </style>
 </head>
-<body>${bodyHtml}</body>
+<body><pre style="margin:0;white-space:pre-wrap;font-family:inherit;">${escapeHtml(msg.text || '(Kiri on tühi)')}</pre></body>
+</html>`;
+    return;
+  }
+
+  // Smart dark mode for arbitrary HTML emails: inverts hardcoded white tables & dark inline text
+  // while preserving hues (links/badges) and restoring photos/avatars to natural colors.
+  const darkCss = darkPaper ? `
+  html {
+    background: #191b20;
+  }
+  body {
+    background: #ffffff;
+    color: #111827;
+    min-height: 100vh;
+    box-sizing: border-box;
+    filter: invert(0.90) hue-rotate(180deg);
+  }
+  img, video, canvas {
+    filter: invert(1.11) hue-rotate(180deg);
+  }
+  ` : `
+  html, body {
+    background: #ffffff;
+    color: #1e293b;
+  }
+  `;
+
+  $('email-iframe').srcdoc = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8" />
+<base target="_blank" />
+<style>
+  html, body {
+    margin: 0;
+  }
+  body {
+    padding: 20px 24px;
+    font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 14.5px;
+    line-height: 1.6;
+    word-break: break-word;
+  }
+  img { max-width: 100%; height: auto; }
+  a { color: #2563eb; }
+  blockquote { border-left: 3px solid #3b82f6; padding-left: 12px; margin-left: 0; opacity: 0.85; }
+  ${darkCss}
+</style>
+</head>
+<body>${msg.html}</body>
 </html>`;
 }
 
@@ -941,7 +998,7 @@ function bindEvents() {
 
   // Reading pane actions
   $('email-bg-toggle').addEventListener('click', () => {
-    state.lightEmailPaper = !state.lightEmailPaper;
+    state.paperOverride = isDarkPaperActive() ? 'light' : 'dark';
     if (state.currentMessage) renderIframeContent(state.currentMessage);
   });
 
