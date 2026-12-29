@@ -188,17 +188,33 @@ function folderLabel(folder) {
   return folder.name;
 }
 
-// --- THEME ---
+// --- THEME & ACCENT ---
+const LIGHT_THEMES = new Set(['light', 'warm']);
+
 function initTheme() {
-  const saved = localStorage.getItem('zm_theme') || 'dark';
-  applyTheme(saved);
+  const savedTheme = localStorage.getItem('zm_theme') || 'dark';
+  const savedAccent = localStorage.getItem('zm_accent') || '#4f8cff';
+  applyTheme(savedTheme);
+  applyAccent(savedAccent);
 }
 
 function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
   localStorage.setItem('zm_theme', theme);
-  $('theme-icon-sun').classList.toggle('hidden', theme !== 'dark');
-  $('theme-icon-moon').classList.toggle('hidden', theme === 'dark');
+  const isLight = LIGHT_THEMES.has(theme);
+  $('theme-icon-sun').classList.toggle('hidden', isLight);
+  $('theme-icon-moon').classList.toggle('hidden', !isLight);
+  document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.themeChoice === theme);
+  });
+}
+
+function applyAccent(color) {
+  document.documentElement.style.setProperty('--accent', color);
+  localStorage.setItem('zm_accent', color);
+  document.querySelectorAll('[data-accent]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.accent === color);
+  });
 }
 
 // --- VIEWS ---
@@ -726,10 +742,43 @@ function bindEvents() {
     showLoginView();
   });
 
-  // Theme
+  // Theme & Palette Picker
   $('theme-toggle').addEventListener('click', () => {
-    const cur = document.documentElement.getAttribute('data-theme');
-    applyTheme(cur === 'dark' ? 'light' : 'dark');
+    const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+    if (LIGHT_THEMES.has(cur)) {
+      const lastDark = localStorage.getItem('zm_last_dark_theme') || 'dark';
+      applyTheme(lastDark);
+    } else {
+      localStorage.setItem('zm_last_dark_theme', cur);
+      applyTheme('light');
+    }
+  });
+
+  $('palette-btn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    $('palette-popover').classList.toggle('hidden');
+  });
+
+  document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const choice = btn.dataset.themeChoice;
+      if (!LIGHT_THEMES.has(choice)) {
+        localStorage.setItem('zm_last_dark_theme', choice);
+      }
+      applyTheme(choice);
+    });
+  });
+
+  document.querySelectorAll('[data-accent]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      applyAccent(btn.dataset.accent);
+    });
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.theme-picker-wrap')) {
+      $('palette-popover').classList.add('hidden');
+    }
   });
 
   // Sidebar mobile toggle

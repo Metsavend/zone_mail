@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Zone Mail — Modernne veebimeil</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
   <!-- LOGIN SCREEN -->
@@ -102,10 +102,53 @@
       </div>
 
       <div class="topbar-right">
-        <button id="refresh-btn" class="icon-btn" title="Värskenda kirju (R)">
+        <button id="refresh-btn" class="icon-btn" title="Värskenda kirju">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
         </button>
-        <button id="theme-toggle" class="icon-btn" title="Vaheta heledat / tumedat teemat">
+        <div class="theme-picker-wrap">
+          <button id="palette-btn" class="icon-btn" title="Kujundus ja värvid">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+          </button>
+          <div id="palette-popover" class="palette-popover hidden">
+            <div class="palette-section-title">Taustateema</div>
+            <div id="theme-presets" class="theme-presets">
+              <button type="button" class="theme-swatch" data-theme-choice="dark">
+                <span class="swatch-preview" style="background:#0b0e14;border-color:#263042"></span>
+                <span>Südaöö</span>
+              </button>
+              <button type="button" class="theme-swatch" data-theme-choice="graphite">
+                <span class="swatch-preview" style="background:#1a1e26;border-color:#353d4d"></span>
+                <span>Pehme Grafiit</span>
+              </button>
+              <button type="button" class="theme-swatch" data-theme-choice="ocean">
+                <span class="swatch-preview" style="background:#0f172a;border-color:#2b3b55"></span>
+                <span>Ookean</span>
+              </button>
+              <button type="button" class="theme-swatch" data-theme-choice="forest">
+                <span class="swatch-preview" style="background:#0e1714;border-color:#253932"></span>
+                <span>Mets</span>
+              </button>
+              <button type="button" class="theme-swatch" data-theme-choice="light">
+                <span class="swatch-preview" style="background:#f3f5f9;border-color:#cbd5e1"></span>
+                <span>Puhas Hele</span>
+              </button>
+              <button type="button" class="theme-swatch" data-theme-choice="warm">
+                <span class="swatch-preview" style="background:#f6f3ec;border-color:#d6d0c4"></span>
+                <span>Soe Paber</span>
+              </button>
+            </div>
+            <div class="palette-section-title">Aktsentvärv</div>
+            <div id="accent-presets" class="accent-presets">
+              <button type="button" class="accent-dot" data-accent="#4f8cff" style="background:#4f8cff" title="Sinine"></button>
+              <button type="button" class="accent-dot" data-accent="#8b5cf6" style="background:#8b5cf6" title="Lilla"></button>
+              <button type="button" class="accent-dot" data-accent="#10b981" style="background:#10b981" title="Smaragd"></button>
+              <button type="button" class="accent-dot" data-accent="#06b6d4" style="background:#06b6d4" title="Tsüaan"></button>
+              <button type="button" class="accent-dot" data-accent="#f59e0b" style="background:#f59e0b" title="Merevaik"></button>
+              <button type="button" class="accent-dot" data-accent="#ec4899" style="background:#ec4899" title="Roosa"></button>
+            </div>
+          </div>
+        </div>
+        <button id="theme-toggle" class="icon-btn" title="Vaheta kiirelt heledat / tumedat teemat">
           <svg id="theme-icon-sun" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
           <svg id="theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
         </button>
@@ -344,6 +387,6 @@
   <!-- TOAST -->
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
