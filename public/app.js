@@ -39,6 +39,9 @@ const state = {
   activeCategory: '__auto__', // '__auto__' picks freshest category on first load; 'all' | '__other__' | rule.id
   activeFilter: 'all', // 'all' | 'unread' | 'starred' | 'attachments'
   searchQuery: '',
+  searchInBody: false,
+  categoryHistorySearch: false, // true when searching entire mailbox history for active smart category
+  loadSeq: 0,
   page: 1,
   limit: Number(localStorage.getItem('zm_page_size')) || 100,
   total: 0,
@@ -319,10 +322,20 @@ function renderSmartCategories() {
   container.querySelectorAll('.nav-item').forEach((btn) => {
     btn.addEventListener('click', () => {
       const cat = btn.dataset.category;
-      state.activeCategory = state.activeCategory === cat ? 'all' : cat;
-      renderSmartCategories();
-      renderMessageList();
-      updateCurrentViewTitle();
+      const nextCat = state.activeCategory === cat && !state.categoryHistorySearch && !state.searchQuery ? 'all' : cat;
+      state.activeCategory = nextCat;
+      if (state.searchQuery || state.categoryHistorySearch) {
+        state.searchQuery = '';
+        state.categoryHistorySearch = false;
+        $('search-input').value = '';
+        $('search-clear').classList.add('hidden');
+        state.page = 1;
+        loadMessages();
+      } else {
+        renderSmartCategories();
+        renderMessageList();
+        updateCurrentViewTitle();
+      }
       $('sidebar').classList.remove('open');
       $('sidebar-backdrop').classList.add('hidden');
     });
@@ -355,6 +368,10 @@ function renderFolders() {
     btn.addEventListener('click', () => {
       state.currentFolder = btn.dataset.folder;
       state.activeCategory = 'all';
+      state.searchQuery = '';
+      state.categoryHistorySearch = false;
+      $('search-input').value = '';
+      $('search-clear').classList.add('hidden');
       state.page = 1;
       state.selectedUids.clear();
       renderFolders();
@@ -376,26 +393,33 @@ function renderFolders() {
 function updateCurrentViewTitle() {
   const folder = state.folders.find((f) => f.path === state.currentFolder);
   const fName = folder ? folderLabel(folder) : state.currentFolder;
-  if (state.activeCategory === '__other__') {
+  if (state.searchQuery) {
+    $('current-view-title').textContent = `${fName} · Otsing: "${state.searchQuery}"`;
+  } else if (state.activeCategory === '__other__') {
     $('current-view-title').textContent = `${fName} · Muud kirjad`;
   } else if (state.activeCategory !== 'all' && state.activeCategory !== '__auto__') {
     const rule = state.rules.find((r) => r.id === state.activeCategory);
-    $('current-view-title').textContent = rule ? `${fName} · ${rule.name}` : fName;
+    const suffix = state.categoryHistorySearch ? ' (kogu ajalugu)' : '';
+    $('current-view-title').textContent = rule ? `${fName} · ${rule.name}${suffix}` : fName;
   } else {
     $('current-view-title').textContent = fName;
   }
 }
 
 // --- LOAD DATA ---
-async function loadFolders() {
-  const data = await api('/api/folders');
+async function loadFolders(force = false) {
+  const data = await api(force ? '/api/folders?refresh=1' : '/api/folders');
   state.folders = data.folders || [];
   renderFolders();
   updateCurrentViewTitle();
 }
 
 async function loadMessages() {
-  renderMessagesSkeleton('Laen kirju…');
+  const seq = ++state.loadSeq;
+  const label = state.searchQuery
+    ? (state.searchInBody ? `Otsin kogu postkasti sisust: "${state.searchQuery}"…` : `Otsin kogu ajaloost: "${state.searchQuery}"…`)
+    : (state.categoryHistorySearch ? 'Otsin kategooria kirju kogu ajaloost…' : 'Laen kirju…');
+  renderMessagesSkeleton(label);
   updateCurrentViewTitle();
 
   const params = new URLSearchParams({
@@ -404,35 +428,43 @@ async function loadMessages() {
     limit: String(state.limit),
     filter: state.activeFilter
   });
-  if (state.searchQuery) params.set('q', state.searchQuery);
+  if (state.searchQuery) {
+    params.set('q', state.searchQuery);
+    if (state.searchInBody) params.set('inBody', 'true');
+  } else if (state.categoryHistorySearch) {
+    const rule = state.rules.find((r) => r.id === state.activeCategory);
+    if (rule && rule.keywords.length > 0) {
+      params.set('keywords', rule.keywords.join(','));
+    }
+  }
 
   try {
     const data = await api(`/api/messages?${params.toString()}`);
+    if (seq !== state.loadSeq) return; // Discard stale response
     state.messages = data.messages || [];
     state.total = data.total || 0;
     state.selectedUids.clear();
     updateBulkBar();
-    renderSmartCategories();
+    if (!state.searchQuery && !state.categoryHistorySearch) {
+      renderSmartCategories();
+    }
     renderMessageList();
     renderPagination();
   } catch (err) {
-    container.innerHTML = `<div class="list-state">${escapeHtml(err.message)}</div>`;
+    if (seq !== state.loadSeq) return;
+    $('messages-container').innerHTML = `<div class="list-state">${escapeHtml(err.message)}</div>`;
   }
 }
 
 function getVisibleMessages() {
   let list = state.messages;
-  if (state.activeCategory === '__other__') {
-    list = list.filter((m) => matchCategories(m).length === 0);
-  } else if (state.activeCategory !== 'all' && state.activeCategory !== '__auto__') {
-    list = list.filter((m) => matchCategories(m).some((c) => c.id === state.activeCategory));
-  }
-  const liveQ = $('search-input').value.trim().toLowerCase();
-  if (liveQ && liveQ !== state.searchQuery.toLowerCase()) {
-    list = list.filter((m) =>
-      (m.subject || '').toLowerCase().includes(liveQ) ||
-      (m.from || []).some((f) => `${f.name} ${f.address}`.toLowerCase().includes(liveQ))
-    );
+  // When searching across full mailbox history, show ALL matching results regardless of sidebar category!
+  if (!state.searchQuery && !state.categoryHistorySearch) {
+    if (state.activeCategory === '__other__') {
+      list = list.filter((m) => matchCategories(m).length === 0);
+    } else if (state.activeCategory !== 'all' && state.activeCategory !== '__auto__') {
+      list = list.filter((m) => matchCategories(m).some((c) => c.id === state.activeCategory));
+    }
   }
   return list;
 }
@@ -442,8 +474,30 @@ function renderMessageList() {
   const visible = getVisibleMessages();
   $('list-count-badge').textContent = `${state.total.toLocaleString('et-EE')} kirja`;
 
+  const activeRule =
+    !state.searchQuery &&
+    !state.categoryHistorySearch &&
+    state.activeCategory !== 'all' &&
+    state.activeCategory !== '__auto__' &&
+    state.activeCategory !== '__other__'
+      ? state.rules.find((r) => r.id === state.activeCategory)
+      : null;
+
+  const historySearchBtnHtml = activeRule
+    ? `<div class="history-search-bar">
+         <button type="button" id="search-cat-history-btn" class="btn btn-secondary btn-sm">
+           🔍 Otsi kõiki „${escapeHtml(activeRule.name)}“ kirju kogu ajaloost
+         </button>
+       </div>`
+    : '';
+
   if (visible.length === 0) {
-    container.innerHTML = '<div class="list-state">Selle filtriga kirju ei leitud.</div>';
+    container.innerHTML = `<div class="list-state">${
+      state.searchQuery
+        ? `Otsingule „${escapeHtml(state.searchQuery)}“ ei leitud vasteid${state.searchInBody ? '' : ' (proovi linnukest „Ka sisust“)'}.`
+        : 'Selle filtriga kirju ei leitud.'
+    }</div>${historySearchBtnHtml}`;
+    bindHistorySearchBtn();
     return;
   }
 
@@ -479,7 +533,9 @@ function renderMessageList() {
         <span class="msg-date">${escapeHtml(formatDateShort(m.date))}</span>
       </div>
     `;
-  }).join('');
+  }).join('') + historySearchBtnHtml;
+
+  bindHistorySearchBtn();
 
   container.querySelectorAll('.msg-row').forEach((row) => {
     row.addEventListener('click', (e) => {
@@ -519,6 +575,17 @@ function renderMessageList() {
       }
     });
   });
+}
+
+function bindHistorySearchBtn() {
+  const btn = $('search-cat-history-btn');
+  if (btn) {
+    btn.addEventListener('click', () => {
+      state.categoryHistorySearch = true;
+      state.page = 1;
+      loadMessages();
+    });
+  }
 }
 
 function renderPagination() {
@@ -599,7 +666,6 @@ async function openMessage(uid) {
       }
       renderSmartCategories();
       renderMessageList();
-      loadFolders().catch(() => {});
     } else {
       renderMessageList();
     }
@@ -904,30 +970,62 @@ function bindEvents() {
 
   // Refresh
   $('refresh-btn').addEventListener('click', async () => {
-    await Promise.all([loadMessages(), loadFolders()]);
+    await Promise.all([loadMessages(), loadFolders(true)]);
     showToast('Postkast värskendatud');
   });
 
-  // Search
+  // Full-history Search (auto-debounced + instant on Enter)
+  let searchDebounce = null;
+  function triggerServerSearch() {
+    clearTimeout(searchDebounce);
+    const val = $('search-input').value.trim();
+    state.searchInBody = $('search-in-body').checked;
+    state.categoryHistorySearch = false;
+    state.searchQuery = val;
+    state.page = 1;
+    loadMessages();
+  }
+
   $('search-input').addEventListener('input', () => {
-    const val = $('search-input').value;
+    const val = $('search-input').value.trim();
     $('search-clear').classList.toggle('hidden', !val);
-    renderMessageList();
+    clearTimeout(searchDebounce);
+    if (!val) {
+      if (state.searchQuery) {
+        state.searchQuery = '';
+        state.page = 1;
+        loadMessages();
+      }
+      return;
+    }
+    if (val.length >= 2) {
+      // Auto-search full mailbox history after 420ms pause (longer delay if body search is checked)
+      const delay = $('search-in-body').checked ? 800 : 420;
+      searchDebounce = setTimeout(triggerServerSearch, delay);
+    }
   });
 
   $('search-input').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
-      state.searchQuery = $('search-input').value.trim();
-      state.page = 1;
-      loadMessages();
+      e.preventDefault();
+      triggerServerSearch();
+    }
+  });
+
+  $('search-in-body').addEventListener('change', () => {
+    state.searchInBody = $('search-in-body').checked;
+    if ($('search-input').value.trim()) {
+      triggerServerSearch();
     }
   });
 
   $('search-clear').addEventListener('click', () => {
+    clearTimeout(searchDebounce);
     $('search-input').value = '';
     $('search-clear').classList.add('hidden');
-    if (state.searchQuery) {
+    if (state.searchQuery || state.categoryHistorySearch) {
       state.searchQuery = '';
+      state.categoryHistorySearch = false;
       state.page = 1;
       loadMessages();
     } else {
@@ -1094,7 +1192,6 @@ function bindEvents() {
     }
     renderSmartCategories();
     renderMessageList();
-    loadFolders().catch(() => {});
     showToast('Märgitud lugemata');
     closeReaderModal();
   });

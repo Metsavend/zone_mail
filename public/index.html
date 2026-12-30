@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Zone Mail — Modernne veebimeil</title>
-  <link rel="stylesheet" href="styles.css?v=9" />
+  <link rel="stylesheet" href="styles.css?v=10" />
 </head>
 <body>
   <!-- INITIAL BOOT LOADER (SHOWN ON F5 UNTIL SESSION CHECK COMPLETES) -->
@@ -105,7 +105,11 @@
 
       <div class="topbar-search">
         <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-        <input id="search-input" type="search" placeholder="Otsi kirju saatja, teema või sisu järgi (Enter serveri otsinguks)..." />
+        <input id="search-input" type="search" placeholder="Otsi kogu postkasti ajaloost (saatja, teema)..." />
+        <label class="search-body-toggle" title="Otsi ka kirjade teksti seest (aeglasem suure postkasti puhul)">
+          <input type="checkbox" id="search-in-body" />
+          <span>Ka sisust</span>
+        </label>
         <button id="search-clear" class="icon-btn-sm hidden" title="Tühjenda otsing">✕</button>
       </div>
 
@@ -401,6 +405,6 @@
   <!-- TOAST -->
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>

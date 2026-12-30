@@ -214,7 +214,7 @@ function createImapClient(config) {
     logger: false,
     connectionTimeout: 15000,
     greetingTimeout: 15000,
-    socketTimeout: 60000
+    socketTimeout: 1000 * 60 * 15
   });
 }
 
@@ -611,6 +611,10 @@ app.get('/api/folders', requireAuth, async (req, res) => {
   }
 
   try {
+    const forceRefresh = req.query.refresh === '1';
+    if (!forceRefresh && req.session.foldersCache && Date.now() - req.session.foldersCacheAt < 20000) {
+      return res.json({ folders: req.session.foldersCache });
+    }
     const folders = await runImapTask(req.session, async (client) => {
       const list = await client.list({ statusQuery: { messages: true, unseen: true } });
       return list
@@ -623,6 +627,8 @@ app.get('/api/folders', requireAuth, async (req, res) => {
           unseen: box.status?.unseen ?? 0
         }));
     });
+    req.session.foldersCache = folders;
+    req.session.foldersCacheAt = Date.now();
     res.json({ folders });
   } catch (err) {
     res.status(500).json({ error: 'Kaustade laadimine ebaõnnestus.', detail: err.message });
@@ -636,6 +642,11 @@ app.get('/api/messages', requireAuth, async (req, res) => {
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
   const limit = Math.min(200, Math.max(10, parseInt(req.query.limit, 10) || 50));
   const q = String(req.query.q || '').trim();
+  const inBody = req.query.inBody === 'true';
+  const keywordsRaw = String(req.query.keywords || '').trim();
+  const keywords = keywordsRaw
+    ? keywordsRaw.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 20)
+    : [];
   const filter = String(req.query.filter || 'all'); // all | unread | starred | attachments
 
   if (req.session.demo) {
@@ -643,14 +654,22 @@ app.get('/api/messages', requireAuth, async (req, res) => {
     if (filter === 'unread') list = list.filter((m) => !m.seen);
     if (filter === 'starred') list = list.filter((m) => m.flagged);
     if (filter === 'attachments') list = list.filter((m) => m.hasAttachments);
+    if (keywords.length > 0) {
+      list = list.filter((m) => {
+        const hay = `${m.subject} ${m.from.map((f) => `${f.name} ${f.address}`).join(' ')}`.toLowerCase();
+        return keywords.some((kw) => hay.includes(kw.toLowerCase()));
+      });
+    }
     if (q) {
-      const lq = q.toLowerCase();
-      list = list.filter(
-        (m) =>
-          m.subject.toLowerCase().includes(lq) ||
-          m.from.some((f) => (f.name + ' ' + f.address).toLowerCase().includes(lq)) ||
-          (m.snippet || '').toLowerCase().includes(lq)
-      );
+      const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+      list = list.filter((m) => {
+        const hay = [
+          m.subject,
+          ...m.from.map((f) => `${f.name} ${f.address}`),
+          ...(inBody ? [m.text || '', m.snippet || ''] : [])
+        ].join(' ').toLowerCase();
+        return words.every((w) => hay.includes(w));
+      });
     }
     list.sort((a, b) => new Date(b.date) - new Date(a.date));
     const total = list.length;
@@ -678,7 +697,7 @@ app.get('/api/messages', requireAuth, async (req, res) => {
           return { folder, page, limit, total: 0, messages: [] };
         }
 
-        const useSearch = Boolean(q || filter === 'unread' || filter === 'starred');
+        const useSearch = Boolean(q || keywords.length > 0 || filter === 'unread' || filter === 'starred');
         let fetchTarget;
         let fetchOptions = {};
         let total = exists;
@@ -686,9 +705,27 @@ app.get('/api/messages', requireAuth, async (req, res) => {
         if (useSearch) {
           let uids = [];
 
-          // Fast path for Unread filter without text query on large mailboxes (e.g. 30,000+ emails):
-          // scan recent window first instead of streaming 30,000+ UIDs on page 1
-          if (filter === 'unread' && !q && exists > 2000) {
+          // Reuse cached search UIDs for fast page 2/3 navigation within 45s
+          const searchKey = JSON.stringify({ folder, filter, q, inBody, keywords, exists });
+          if (
+            page > 1 &&
+            req.session.searchCache &&
+            req.session.searchCache.key === searchKey &&
+            Date.now() - req.session.searchCache.at < 45000
+          ) {
+            const cachedUids = req.session.searchCache.uids;
+            total = cachedUids.length;
+            const startIdx = (page - 1) * limit;
+            const pageUids = cachedUids.slice(startIdx, startIdx + limit);
+            if (pageUids.length === 0) {
+              return { folder, page, limit, total, messages: [] };
+            }
+            fetchTarget = pageUids;
+            fetchOptions = { uid: true };
+          }
+
+          // Fast path for Unread filter without text/keyword query on large mailboxes
+          if (!fetchTarget && filter === 'unread' && !q && keywords.length === 0 && exists > 2000) {
             const windowSize = Math.max(1500, page * limit * 8);
             const winStart = Math.max(1, exists - windowSize + 1);
             const recentRes = await client.search({ seq: `${winStart}:${exists}`, seen: false }, { uid: true });
@@ -713,30 +750,60 @@ app.get('/api/messages', requireAuth, async (req, res) => {
           }
 
           if (!fetchTarget) {
-            const criteria = {};
-            if (filter === 'unread') criteria.seen = false;
-            if (filter === 'starred') criteria.flagged = true;
-            if (q) {
-              criteria.or = [
-                { subject: q },
-                { from: q },
-                { body: q }
-              ];
-            }
+            const baseFlags = {};
+            if (filter === 'unread') baseFlags.seen = false;
+            if (filter === 'starred') baseFlags.flagged = true;
 
-            try {
+            if (q) {
+              // Split query into words so e.g. "omniva pakk" matches FROM=Omniva + SUBJECT=pakk across entire history
+              const words = q.split(/\s+/).filter(Boolean).slice(0, 6);
+              let candidateUids = null;
+
+              for (let i = 0; i < words.length; i++) {
+                const w = words[i];
+                const stepCriteria = i === 0 ? { ...baseFlags } : {};
+                if (candidateUids !== null) {
+                  stepCriteria.uid = candidateUids.join(',');
+                }
+                if (inBody) {
+                  stepCriteria.text = w;
+                } else {
+                  stepCriteria.or = [
+                    { subject: w },
+                    { from: w },
+                    { to: w }
+                  ];
+                }
+
+                let resUids;
+                try {
+                  resUids = await client.search(stepCriteria, { uid: true });
+                } catch (_) {
+                  const fb = i === 0 ? { ...baseFlags } : {};
+                  if (candidateUids !== null) fb.uid = candidateUids.join(',');
+                  fb.subject = w;
+                  resUids = await client.search(fb, { uid: true });
+                }
+
+                candidateUids = Array.isArray(resUids) ? resUids : [];
+                if (candidateUids.length === 0) break;
+              }
+              uids = candidateUids || [];
+            } else if (keywords.length > 0) {
+              // Full-history smart category search across all 39,000+ emails using fast header index
+              const criteria = {
+                ...baseFlags,
+                or: keywords.flatMap((kw) => [{ subject: kw }, { from: kw }])
+              };
               const resUids = await client.search(criteria, { uid: true });
               uids = Array.isArray(resUids) ? resUids : [];
-            } catch (_) {
-              const fallback = {};
-              if (filter === 'unread') fallback.seen = false;
-              if (filter === 'starred') fallback.flagged = true;
-              if (q) fallback.subject = q;
-              const resUids = await client.search(fallback, { uid: true });
+            } else {
+              const resUids = await client.search(baseFlags, { uid: true });
               uids = Array.isArray(resUids) ? resUids : [];
             }
 
             uids.sort((a, b) => b - a);
+            req.session.searchCache = { key: searchKey, uids, at: Date.now() };
             total = uids.length;
             const startIdx = (page - 1) * limit;
             const pageUids = uids.slice(startIdx, startIdx + limit);
@@ -866,6 +933,7 @@ app.get('/api/messages/:uid', requireAuth, async (req, res) => {
           try {
             await client.messageFlagsAdd(uid, ['\\Seen'], { uid: true });
             seen = true;
+            req.session.foldersCache = null;
           } catch (_) {}
         }
 
@@ -958,6 +1026,7 @@ app.post('/api/messages/:uid/flags', requireAuth, async (req, res) => {
         if (typeof seen === 'boolean') {
           if (seen) await client.messageFlagsAdd(uid, ['\\Seen'], { uid: true });
           else await client.messageFlagsRemove(uid, ['\\Seen'], { uid: true });
+          req.session.foldersCache = null;
         }
         if (typeof flagged === 'boolean') {
           if (flagged) await client.messageFlagsAdd(uid, ['\\Flagged'], { uid: true });
@@ -1028,6 +1097,7 @@ app.post('/api/messages/bulk', requireAuth, async (req, res) => {
         lock.release();
       }
     });
+    req.session.foldersCache = null;
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: 'Tegevus ebaõnnestus.', detail: err.message });
